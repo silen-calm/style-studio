@@ -175,12 +175,12 @@
     <section id="photoSection">
       <div class="label">사진 (선택)</div>
       <div class="photo-row">
-        <button class="btn" id="btnPhoto" type="button">사진 업로드</button>
+        <button class="btn" id="btnPhoto" type="button">사진 업로드 (최대 2장)</button>
         <button class="btn" id="btnPhotoClear" type="button" hidden>제거</button>
       </div>
-      <input type="file" id="photoInput" accept="image/*" hidden>
+      <input type="file" id="photoInput" accept="image/*" multiple hidden>
       <div id="photoState" style="margin-top:6px;"></div>
-      <div class="hint">디더 · 하프톤 스타일에서 업로드한 사진(인물 등)이 해당 스타일 그래픽으로 변환됩니다. 3D 계열 스타일은 자동 생성 도형만 사용합니다.</div>
+      <div class="hint">스피커 스타일은 1~2장을 우하단에 배치하고, 디더 · 하프톤은 첫 번째 사진을 해당 스타일 그래픽으로 변환합니다.</div>
     </section>
 
     <section>
@@ -304,7 +304,8 @@ const STYLES=[
     {name:'블루', colors:['#1D53F5','#0F38C4','#FFFFFF'], bg:'#1D53F5', band:'#0F38C4', band2:'#0A2FA8', strip:'#E7DFCC', subj:'#FFFFFF', subjMode:'light',
      ui:{title:'#FFFFFF',sub:'#CBD9FF',logo:'#FFFFFF',accent:'#FFFFFF',badgeInk:'#1D53F5',brand:'#FFFFFF'}, scrim:null},
   ],
-  gen(ctx,w,h,rnd,pal,photo){
+  gen(ctx,w,h,rnd,pal,photos){
+    const photo=photos&&photos.filter(Boolean)[0];
     ctx.fillStyle=pal.bg; ctx.fillRect(0,0,w,h);
     const px=Math.max(3,Math.round(w/170));
     /* subject: dithered pixel object, bottom-right */
@@ -315,7 +316,8 @@ const STYLES=[
         const by=Math.floor(y/px)%8;
         for(let x=rx0;x<rx0+rw&&x<w;x+=px){
           const l=smp(x-rx0,y-ry0);
-          const d=pal.subjMode==='light'?l:1-l;
+          let d=pal.subjMode==='light'?l:1-l;
+          d*=Math.min(1,(x-rx0)/(rw*0.22))*Math.min(1,(y-ry0)/(rh*0.22));
           const t=(BAYER[by][Math.floor(x/px)%8]+0.5)/BAYER_N;
           if(d>t*0.9+0.12){ ctx.fillStyle=pal.subj; ctx.fillRect(x,y,px-1,px-1); }
         }
@@ -334,11 +336,24 @@ const STYLES=[
               v=Math.max(v,(1-dd*dd)*sh*1.15);
             }
           }
+          v*=Math.min(1,(x-rx0)/(rw*0.22))*Math.min(1,(y-ry0)/(rh*0.22));
           const t=(BAYER[by][Math.floor(x/px)%8]+0.5)/BAYER_N;
           if(v>t*0.9+0.1){ ctx.fillStyle=pal.subj; ctx.fillRect(x,y,px-1,px-1); }
         }
       }
     }
+    /* fade graphics toward the text zones so type stays readable */
+    const fr=hexRGB(pal.bg);
+    const mkFade=(x0,y0,x1,y1,a)=>{
+      const g2=ctx.createLinearGradient(x0,y0,x1,y1);
+      g2.addColorStop(0,`rgba(${fr[0]},${fr[1]},${fr[2]},${a})`);
+      g2.addColorStop(1,`rgba(${fr[0]},${fr[1]},${fr[2]},0)`);
+      return g2;
+    };
+    ctx.fillStyle=mkFade(0,0,w*0.76,0,0.96);
+    ctx.fillRect(0,0,Math.floor(w*0.76),Math.floor(h*0.72));
+    ctx.fillStyle=mkFade(0,h*0.14,0,h*0.64,0.85);
+    ctx.fillRect(0,0,w,Math.floor(h*0.64));
     /* signature bottom band: bg -> blue dither -> solid -> cream strip */
     const bandTop=Math.floor(h*0.72);
     for(let y=Math.floor(bandTop/px)*px;y<h;y+=px){
@@ -363,14 +378,45 @@ const STYLES=[
   }
 },
 {
+  id:'speaker', name:'스피커', desc:'연사 소개 커버', photo:true, layout:'speaker',
+  palettes:[
+    {name:'라일락', colors:['#0A0A0C','#EFA9F2','#FFFFFF'], bg:'#0A0A0C', pill2:'rgba(239,169,242,0.14)',
+     ui:{title:'#EFA9F2',sub:'#FFFFFF',subDim:'#BDB3C2',logo:'#EFA9F2',accent:'#EFA9F2',badgeInk:'#131016'}, scrim:null},
+    {name:'민트', colors:['#07100C','#8FEBC5','#FFFFFF'], bg:'#07100C', pill2:'rgba(143,235,197,0.14)',
+     ui:{title:'#8FEBC5',sub:'#FFFFFF',subDim:'#A9BDB4',logo:'#8FEBC5',accent:'#8FEBC5',badgeInk:'#07100C'}, scrim:null},
+    {name:'스카이', colors:['#090D15','#9DC3FF','#FFFFFF'], bg:'#090D15', pill2:'rgba(157,195,255,0.14)',
+     ui:{title:'#9DC3FF',sub:'#FFFFFF',subDim:'#A7B2C6',logo:'#9DC3FF',accent:'#9DC3FF',badgeInk:'#090D15'}, scrim:null},
+  ],
+  gen(ctx,w,h,rnd,pal,photos){
+    ctx.fillStyle=pal.bg; ctx.fillRect(0,0,w,h);
+    const list=photos?photos.filter(Boolean).slice(0,2):[];
+    if(list.length){
+      const m=Math.round(w*0.062);
+      const s=Math.min(h*0.5,w*0.26);
+      const g=Math.round(s*0.07);
+      let x=w-m-list.length*s-(list.length-1)*g;
+      const y=h-m-s;
+      for(const img of list){
+        ctx.save();
+        rr(ctx,x,y,s,s,s*0.07); ctx.clip();
+        ctx.translate(x,y);
+        drawCover(ctx,img,s,s);
+        ctx.restore();
+        x+=s+g;
+      }
+    }
+    grain(ctx,w,h,0.03);
+  }
+},
+{
   id:'bluetech', name:'블루 테크', desc:'블루 그라데이션 글로우', photo:false, layout:'tech',
   palettes:[
     {name:'코발트', colors:['#3E79FF','#1B49D8','#FFFFFF'], bgc:['#3E79FF','#1B49D8'], glow:'rgba(170,205,255,0.5)', pill:'rgba(255,255,255,0.22)', pillText:'#FFFFFF',
      ui:{title:'#FFFFFF',sub:'#D9E5FF',logo:'#FFFFFF',accent:'#9CC2FF',badgeInk:'#FFFFFF'}, scrim:null},
     {name:'딥 네이비', colors:['#0E2350','#050D22','#8FB4FF'], bgc:['#122C5C','#050D22'], glow:'rgba(64,110,220,0.5)', pill:'rgba(140,180,255,0.16)', pillText:'#CFE0FF',
      ui:{title:'#F2F6FF',sub:'#9FB4DC',logo:'#F2F6FF',accent:'#7FA8FF',badgeInk:'#0A1B3F'}, scrim:null},
-    {name:'아이스', colors:['#C3DAF7','#6E9CDD','#FFFFFF'], bgc:['#C3DAF7','#6E9CDD'], glow:'rgba(255,255,255,0.55)', pill:'rgba(255,255,255,0.6)', pillText:'#1D4FA8',
-     ui:{title:'#FFFFFF',sub:'#F0F6FF',logo:'#FFFFFF',accent:'#FFFFFF',badgeInk:'#2E6BFF'}, scrim:null},
+    {name:'아이스', colors:['#CBDFF8','#7FA9E2','#12305E'], bgc:['#CBDFF8','#7FA9E2'], glow:'rgba(255,255,255,0.6)', pill:'rgba(255,255,255,0.65)', pillText:'#1D4FA8', titleGrad:['#0C2148','#3B5F9E'],
+     ui:{title:'#12305E',sub:'#33517E',logo:'#16345F',accent:'#16345F',badgeInk:'#2E6BFF'}, scrim:null},
   ],
   gen(ctx,w,h,rnd,pal){
     const g=ctx.createLinearGradient(0,0,w,h);
@@ -398,11 +444,11 @@ const STYLES=[
   id:'illust', name:'일러스트', desc:'그라데이션 브레이스', photo:false,
   palettes:[
     {name:'그레이', colors:['#EDEEF0','#8FB0F2','#A5E24C'], bg:'#EDEEF0', grad:['#8FB0F2','#6FD26A','#CDEC4E'],
-     ui:{title:'#2B2F34',sub:'#6A7076',logo:'#2B2F34',accent:'#5BBE4E',badgeInk:'#FFFFFF'}, scrim:null},
+     ui:{title:'#2B2F34',sub:'#6A7076',logo:'#2B2F34',accent:'#5BBE4E',badgeInk:'#FFFFFF'}, scrim:'rgba(237,238,240,VAL)'},
     {name:'아이보리', colors:['#F4F1EA','#8FB0F2','#A5E24C'], bg:'#F4F1EA', grad:['#93AEEA','#6FD26A','#C8E84A'],
-     ui:{title:'#33312A',sub:'#767263',logo:'#33312A',accent:'#5BBE4E',badgeInk:'#FFFFFF'}, scrim:null},
+     ui:{title:'#33312A',sub:'#767263',logo:'#33312A',accent:'#5BBE4E',badgeInk:'#FFFFFF'}, scrim:'rgba(244,241,234,VAL)'},
     {name:'페일 블루', colors:['#E9EEF7','#7FA3EE','#9ADB4F'], bg:'#E9EEF7', grad:['#7FA3EE','#63C973','#BEE84E'],
-     ui:{title:'#26304A',sub:'#66708C',logo:'#26304A',accent:'#4C6FDC',badgeInk:'#FFFFFF'}, scrim:null},
+     ui:{title:'#26304A',sub:'#66708C',logo:'#26304A',accent:'#4C6FDC',badgeInk:'#FFFFFF'}, scrim:'rgba(233,238,247,VAL)'},
   ],
   gen(ctx,w,h,rnd,pal){
     ctx.fillStyle=pal.bg; ctx.fillRect(0,0,w,h);
@@ -478,7 +524,8 @@ const STYLES=[
     {name:'미드나잇', mode:'dark', bg:'#101321', dot:'#9FB6EE', acc:'#F2B33D', ui:{title:'#EDF1FC',sub:'#8E9BC0',logo:'#EDF1FC',accent:'#F2B33D',badgeInk:'#101321'}, scrim:'rgba(16,19,33,VAL)'},
     {name:'네온로즈', mode:'dark', bg:'#170D14', dot:'#F26DA0', acc:'#7DE8C9', ui:{title:'#FCEBF3',sub:'#B487A0',logo:'#FCEBF3',accent:'#7DE8C9',badgeInk:'#170D14'}, scrim:'rgba(23,13,20,VAL)'},
   ],
-  gen(ctx,w,h,rnd,pal,photo){
+  gen(ctx,w,h,rnd,pal,photos){
+    const photo=photos&&photos.filter(Boolean)[0];
     ctx.fillStyle=pal.bg; ctx.fillRect(0,0,w,h);
     const s=w/78, ang=(10+rnd()*12)*Math.PI/180;
     const cos=Math.cos(ang), sin=Math.sin(ang);
@@ -506,65 +553,11 @@ const STYLES=[
   }
 },
 {
-  id:'mini3d', name:'3D 미니멀', desc:'파스텔 소프트 오브젝트', photo:false,
-  palettes:[
-    {name:'라벤더', bgc:['#ECEAF8','#D7DAF1'], shapes:[['#A6ADFF','#5F66E8'],['#FFC49E','#F08556'],['#FFFFFF','#C9CEE8']], sh:'rgba(48,50,96,0.16)', ui:{title:'#23244C',sub:'#5D5F86',logo:'#23244C',accent:'#5F66E8',badgeInk:'#FFFFFF'}, scrim:null},
-    {name:'세이지', bgc:['#E8F1E9','#D2E4D6'], shapes:[['#7FCBA4','#3E9A6E'],['#F6D98B','#E0AC3E'],['#FFFFFF','#C4D6C8']], sh:'rgba(38,74,52,0.15)', ui:{title:'#1E3B2A',sub:'#54725F',logo:'#1E3B2A',accent:'#3E9A6E',badgeInk:'#FFFFFF'}, scrim:null},
-    {name:'모카', bgc:['#F3EAE2','#E4D4C6'], shapes:[['#D9A176','#A96B3F'],['#8E9FD6','#5B6DAE'],['#FFFFFF','#D9CBBB']], sh:'rgba(84,58,38,0.15)', ui:{title:'#3C2A1C',sub:'#7B6A5B',logo:'#3C2A1C',accent:'#A96B3F',badgeInk:'#FFFFFF'}, scrim:null},
-  ],
-  gen(ctx,w,h,rnd,pal){
-    const g=ctx.createLinearGradient(0,0,0,h);
-    g.addColorStop(0,pal.bgc[0]); g.addColorStop(1,pal.bgc[1]);
-    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
-    const objs=[];
-    const count=3+Math.floor(rnd()*2);
-    for(let i=0;i<count;i++){
-      objs.push({
-        x:w*(0.44+rnd()*0.5), y:h*(0.12+rnd()*0.5),
-        r:Math.min(w,h)*(0.09+rnd()*0.13),
-        c:pal.shapes[i%pal.shapes.length],
-        kind:rnd()<0.3?'ring':(rnd()<0.5?'capsule':'sphere'),
-        rot:(rnd()-0.5)*0.9
-      });
-    }
-    objs.sort((a,b)=>a.y-b.y);
-    for(const o of objs){
-      /* soft ground shadow */
-      const sg=ctx.createRadialGradient(o.x,o.y+o.r*1.25,0,o.x,o.y+o.r*1.25,o.r*1.15);
-      sg.addColorStop(0,pal.sh); sg.addColorStop(1,'rgba(0,0,0,0)');
-      ctx.save();
-      ctx.translate(o.x,o.y+o.r*1.25); ctx.scale(1,0.32); ctx.translate(-o.x,-(o.y+o.r*1.25));
-      ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(o.x,o.y+o.r*1.25,o.r*1.15,0,Math.PI*2); ctx.fill();
-      ctx.restore();
-      if(o.kind==='sphere'){
-        const rg=ctx.createRadialGradient(o.x-o.r*0.35,o.y-o.r*0.42,o.r*0.08,o.x,o.y,o.r*1.05);
-        rg.addColorStop(0,o.c[0]); rg.addColorStop(1,o.c[1]);
-        ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(o.x,o.y,o.r,0,Math.PI*2); ctx.fill();
-      }else if(o.kind==='ring'){
-        const lg=ctx.createLinearGradient(o.x-o.r,o.y-o.r,o.x+o.r,o.y+o.r);
-        lg.addColorStop(0,o.c[0]); lg.addColorStop(1,o.c[1]);
-        ctx.strokeStyle=lg; ctx.lineWidth=o.r*0.5;
-        ctx.beginPath(); ctx.arc(o.x,o.y,o.r*0.75,0,Math.PI*2); ctx.stroke();
-      }else{
-        ctx.save();
-        ctx.translate(o.x,o.y); ctx.rotate(o.rot);
-        const cw=o.r*2.2, ch=o.r*1.05;
-        const lg=ctx.createLinearGradient(0,-ch/2,0,ch/2);
-        lg.addColorStop(0,o.c[0]); lg.addColorStop(1,o.c[1]);
-        ctx.fillStyle=lg;
-        rr(ctx,-cw/2,-ch/2,cw,ch,ch/2); ctx.fill();
-        ctx.restore();
-      }
-    }
-    grain(ctx,w,h,0.04);
-  }
-},
-{
   id:'chara', name:'캐릭터', desc:'말랑한 마스코트 드로잉', photo:false,
   palettes:[
-    {name:'피치', bgc:['#FFF1E8','#FBD9C6'], body:['#FFB27A','#F07A3E'], blush:'#F26D5B', ui:{title:'#4A2415',sub:'#8C5C43',logo:'#4A2415',accent:'#F07A3E',badgeInk:'#FFF1E8'}, scrim:null},
-    {name:'스카이', bgc:['#E9F2FF','#CFE0F9'], body:['#8FB7FF','#4E77E8'], blush:'#FF8FA3', ui:{title:'#182B55',sub:'#54679A',logo:'#182B55',accent:'#4E77E8',badgeInk:'#E9F2FF'}, scrim:null},
-    {name:'라임', bgc:['#F0F7E4','#DBEBc4'.replace('c','C')], body:['#B9DB6E','#7FA832'], blush:'#F2A65A', ui:{title:'#2E3D12',sub:'#66753F',logo:'#2E3D12',accent:'#7FA832',badgeInk:'#F0F7E4'}, scrim:null},
+    {name:'피치', bgc:['#FFF1E8','#FBD9C6'], body:['#FFB27A','#F07A3E'], blush:'#F26D5B', ui:{title:'#4A2415',sub:'#8C5C43',logo:'#4A2415',accent:'#F07A3E',badgeInk:'#FFF1E8'}, scrim:'rgba(251,217,198,VAL)'},
+    {name:'스카이', bgc:['#E9F2FF','#CFE0F9'], body:['#8FB7FF','#4E77E8'], blush:'#FF8FA3', ui:{title:'#182B55',sub:'#54679A',logo:'#182B55',accent:'#4E77E8',badgeInk:'#E9F2FF'}, scrim:'rgba(207,224,249,VAL)'},
+    {name:'라임', bgc:['#F0F7E4','#DBEBC4'], body:['#B9DB6E','#7FA832'], blush:'#F2A65A', ui:{title:'#2E3D12',sub:'#66753F',logo:'#2E3D12',accent:'#7FA832',badgeInk:'#F0F7E4'}, scrim:'rgba(219,235,196,VAL)'},
   ],
   gen(ctx,w,h,rnd,pal){
     const bg=ctx.createRadialGradient(w*0.62,h*0.32,Math.min(w,h)*0.1,w*0.5,h*0.5,Math.max(w,h)*0.75);
@@ -691,6 +684,54 @@ function drawOverlay(ctx,w,h,pal,st,layout){
     }
     return;
   }
+  /* --- speaker layout: pills TL, accent title, names BL, photos BR --- */
+  if(layout==='speaker'){
+    const pills=st.badge?st.badge.split(',').map(s=>s.trim()).filter(Boolean):[];
+    let y=m;
+    const ph=Math.round(40*scale);
+    if(pills.length){
+      ctx.font=`700 ${Math.round(19*scale)}px ${FONT}`;
+      const ws=pills.map(p=>ctx.measureText(p).width+Math.round(32*scale));
+      const gp=Math.round(10*scale);
+      let x=m;
+      pills.forEach((p,i)=>{
+        ctx.fillStyle=i===0?ui.accent:pal.pill2;
+        rr(ctx,x,y,ws[i],ph,ph/2); ctx.fill();
+        ctx.fillStyle=i===0?ui.badgeInk:ui.accent;
+        ctx.textAlign='center'; ctx.fillText(p,x+ws[i]/2,y+ph*0.67);
+        x+=ws[i]+gp;
+      });
+      y+=ph+Math.round(28*scale);
+    }else{ y+=Math.round(14*scale); }
+    if(st.logo){
+      ctx.font=`700 ${Math.round(26*scale)}px ${FONT}`;
+      ctx.fillStyle=ui.logo; ctx.textAlign='right';
+      ctx.fillText(st.logo,w-m,m+Math.round(24*scale));
+    }
+    ctx.textAlign='left';
+    const ts=Math.round(64*scale*sizeF*(h<w*0.45?0.8:1)), tlh=Math.round(ts*1.24);
+    ctx.font=`800 ${ts}px ${FONT}`; ctx.fillStyle=ui.title;
+    const tl=st.title?wrapText(ctx,st.title,w-m*2):[];
+    for(const ln of tl){ y+=tlh; ctx.fillText(ln,m,y-tlh*0.2); }
+    if(st.sub){
+      const lines=st.sub.split(' / ');
+      const nf=Math.round(30*scale), rf=Math.round(20*scale), lh2=Math.round(nf*1.5);
+      let sy=h-m-lines.length*lh2;
+      for(const ln of lines){
+        sy+=lh2;
+        const sp=ln.indexOf(' ');
+        const nm=sp>0?ln.slice(0,sp):ln, rest=sp>0?ln.slice(sp+1):'';
+        ctx.font=`700 ${nf}px ${FONT}`; ctx.fillStyle=ui.sub;
+        ctx.fillText(nm,m,sy);
+        if(rest){
+          const nw=ctx.measureText(nm).width;
+          ctx.font=`500 ${rf}px ${FONT}`; ctx.fillStyle=ui.subDim||ui.sub;
+          ctx.fillText(rest,m+nw+Math.round(14*scale),sy);
+        }
+      }
+    }
+    return;
+  }
   /* --- tech layout: pills top, title below, sub, logo bottom --- */
   if(layout==='tech'){
     let y=m;
@@ -711,8 +752,13 @@ function drawOverlay(ctx,w,h,pal,st,layout){
     }else{ y+=Math.round(14*scale); }
     ctx.textAlign=align==='center'?'center':'left';
     const ts=Math.round(60*scale*sizeF*(h<w*0.45?0.8:1)), tlh=Math.round(ts*1.24);
-    ctx.font=`800 ${ts}px ${FONT}`; ctx.fillStyle=ui.title;
+    ctx.font=`800 ${ts}px ${FONT}`;
     const tl=st.title?wrapText(ctx,st.title,maxW):[];
+    if(pal.titleGrad&&tl.length){
+      const tg=ctx.createLinearGradient(0,y,0,y+tl.length*tlh);
+      tg.addColorStop(0,pal.titleGrad[0]); tg.addColorStop(1,pal.titleGrad[1]);
+      ctx.fillStyle=tg;
+    }else{ ctx.fillStyle=ui.title; }
     for(const ln of tl){ y+=tlh; ctx.fillText(ln,ax,y-tlh*0.2); }
     if(st.sub){
       const ss=Math.round(26*scale), slh=Math.round(ss*1.55);
@@ -804,7 +850,7 @@ try{
   state.palIdx=Object.assign({},saved.palIdx||{});
   state.seeds=Object.assign({},saved.seeds||{});
 }catch(e){}
-let photoImg=null;
+let photoImgs=[];
 
 function save(){
   try{
@@ -824,7 +870,7 @@ function render(){
   canvas.width=w; canvas.height=h;
   const s=curStyle(), pal=curPal();
   const rnd=mulberry32(curSeed());
-  s.gen(ctx,w,h,rnd,pal,s.photo?photoImg:null);
+  s.gen(ctx,w,h,rnd,pal,s.photo?photoImgs:null);
   drawOverlay(ctx,w,h,pal,state,s.layout||'bottom');
   $('#metaStyle').textContent=`${s.name} · ${pal.name}`;
   $('#metaSize').textContent=`${w} × ${h}px`;
@@ -889,18 +935,25 @@ $('#btnSeed').addEventListener('click',()=>{ state.seeds[state.style]=Math.floor
 /* photo */
 $('#btnPhoto').addEventListener('click',()=>$('#photoInput').click());
 $('#photoInput').addEventListener('change',e=>{
-  const f=e.target.files[0]; if(!f)return;
-  const img=new Image();
-  img.onload=()=>{
-    photoImg=img;
-    $('#photoState').textContent=`사진 적용됨 · ${f.name}`;
-    $('#btnPhotoClear').hidden=false;
-    render();
-  };
-  img.src=URL.createObjectURL(f);
+  const files=[...e.target.files].slice(0,2);
+  if(!files.length)return;
+  photoImgs=[];
+  let loaded=0;
+  files.forEach((f,i)=>{
+    const img=new Image();
+    img.onload=()=>{
+      photoImgs[i]=img;
+      if(++loaded===files.length){
+        $('#photoState').textContent=`사진 ${files.length}장 적용됨`;
+        $('#btnPhotoClear').hidden=false;
+        render();
+      }
+    };
+    img.src=URL.createObjectURL(f);
+  });
 });
 $('#btnPhotoClear').addEventListener('click',()=>{
-  photoImg=null; $('#photoInput').value='';
+  photoImgs=[]; $('#photoInput').value='';
   $('#photoState').textContent=''; $('#btnPhotoClear').hidden=true;
   render();
 });
