@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>스타일 스튜디오</title>
+<title>SNS콘텐츠 소재 생성기</title>
 <style>
   :root{
     --bg:#16171D; --panel:#1D1F27; --panel2:#22242E; --line:#2C2F3A;
@@ -127,9 +127,8 @@
 </style>
 
 <header>
-  <div class="brand"><span class="mark"></span>스타일 스튜디오 <small>블로그 섹션 이미지 생성기</small></div>
+  <div class="brand"><span class="mark"></span>SNS콘텐츠 소재 생성기</div>
   <div class="spacer"></div>
-  <button class="btn" id="btnSeed" type="button">⟳ 이미지 다시 생성</button>
   <button class="btn primary" id="btnExport" type="button">PNG 내보내기</button>
 </header>
 
@@ -865,15 +864,17 @@ function curSeed(){
   return state.seeds[state.style];
 }
 
+const RES=2; /* render at 2x for crisp, high-resolution output */
 function render(){
   const[w,h]=state.size.split('x').map(Number);
-  canvas.width=w; canvas.height=h;
+  canvas.width=w*RES; canvas.height=h*RES;
+  ctx.setTransform(RES,0,0,RES,0,0);
   const s=curStyle(), pal=curPal();
   const rnd=mulberry32(curSeed());
   s.gen(ctx,w,h,rnd,pal,s.photo?photoImgs:null);
   drawOverlay(ctx,w,h,pal,state,s.layout||'bottom');
   $('#metaStyle').textContent=`${s.name} · ${pal.name}`;
-  $('#metaSize').textContent=`${w} × ${h}px`;
+  $('#metaSize').textContent=`${w*RES} × ${h*RES}px 내보내기`;
 }
 
 /* style cards */
@@ -930,8 +931,6 @@ segInit('#segSize','tsize',Number);
 /* size */
 $('#sizeSelect').value=state.size;
 $('#sizeSelect').addEventListener('change',e=>{ state.size=e.target.value; save(); render(); });
-/* seed */
-$('#btnSeed').addEventListener('click',()=>{ state.seeds[state.style]=Math.floor(Math.random()*1e9); save(); render(); });
 /* photo */
 $('#btnPhoto').addEventListener('click',()=>$('#photoInput').click());
 $('#photoInput').addEventListener('change',e=>{
@@ -962,7 +961,7 @@ $('#btnExport').addEventListener('click',()=>{
   canvas.toBlob(blob=>{
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
-    a.download=`style-studio-${state.style}-${state.size}.png`;
+    a.download=`sns-source-${state.style}-${canvas.width}x${canvas.height}.png`;
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   },'image/png');
